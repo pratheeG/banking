@@ -5,6 +5,8 @@ import {
   formatCvvDisplay,
   getCardNumberGroups,
   isAmex,
+  getRevealButtonLabel,
+  getGraphicCardGroups,
 } from './cardReveal'
 
 // ──────────────────────────────────────────────────────────────
@@ -200,5 +202,65 @@ describe('AC: reveal toggle state machine', () => {
     expect(groups[0]).toHaveLength(4)
     expect(groups[1]).toHaveLength(6)
     expect(groups[2]).toHaveLength(5)
+  })
+})
+
+// ──────────────────────────────────────────────────────────────
+// KAN-30 AC6: reveal button label
+// AC: "The reveal button changes to a hide button after revealing"
+// ──────────────────────────────────────────────────────────────
+
+describe('getRevealButtonLabel', () => {
+  it('returns "Reveal" when isRevealed is false', () => {
+    expect(getRevealButtonLabel(false)).toBe('Reveal')
+  })
+
+  it('returns "Hide" when isRevealed is true', () => {
+    expect(getRevealButtonLabel(true)).toBe('Hide')
+  })
+})
+
+// ──────────────────────────────────────────────────────────────
+// KAN-30 AC5: card graphic display groups (masked vs revealed)
+// AC: "The coloured card graphic also updates to display the full number on reveal"
+// ──────────────────────────────────────────────────────────────
+
+describe('getGraphicCardGroups', () => {
+  describe('Visa (16 digits)', () => {
+    const visa = { fullCardNumber: '4532015112830366', cardNumber: '****0366', network: 'Visa' }
+
+    it('returns masked groups when isRevealed is false', () => {
+      const groups = getGraphicCardGroups(visa, false)
+      // When masked: graphic shows •••• •••• •••• 0366 style
+      // We represent each masked group as '****' except last which is last-4
+      expect(groups).toHaveLength(4)
+      expect(groups[0]).toBe('****')
+      expect(groups[1]).toBe('****')
+      expect(groups[2]).toBe('****')
+      expect(groups[3]).toBe('0366')
+    })
+
+    it('returns revealed groups (4-4-4-4) when isRevealed is true', () => {
+      const groups = getGraphicCardGroups(visa, true)
+      expect(groups).toEqual(['4532', '0151', '1283', '0366'])
+    })
+  })
+
+  describe('Amex (15 digits)', () => {
+    const amex = { fullCardNumber: '371449635398431', cardNumber: '****8431', network: 'Amex' }
+
+    it('returns masked groups when isRevealed is false', () => {
+      const groups = getGraphicCardGroups(amex, false)
+      // Amex masked: •••• •••••• 8431 style (3 groups, last shows last-4)
+      expect(groups).toHaveLength(3)
+      expect(groups[0]).toBe('****')
+      expect(groups[1]).toBe('******')
+      expect(groups[2]).toBe('8431')
+    })
+
+    it('returns revealed groups (4-6-5) when isRevealed is true', () => {
+      const groups = getGraphicCardGroups(amex, true)
+      expect(groups).toEqual(['3714', '496353', '98431'])
+    })
   })
 })
