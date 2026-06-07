@@ -8,7 +8,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['src/features/api/**'],
+      include: ['src/features/api/**', 'src/features/cards/**'],
     },
   },
 })
