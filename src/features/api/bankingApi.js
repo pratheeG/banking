@@ -31,10 +31,10 @@ const mockAccounts = [
   { id: 'ACC004', type: 'Fixed Deposit', accountNumber: '****3345', balance: 100000.00, currency: 'USD', status: 'active', interestRate: 6.5 },
 ]
 
-const mockCards = [
-  { id: 'CARD001', type: 'Credit', cardNumber: '****5678', cardHolder: 'John Doe', expiryDate: '12/26', balance: 2340.50, creditLimit: 15000, status: 'active', network: 'Visa' },
-  { id: 'CARD002', type: 'Debit', cardNumber: '****1234', cardHolder: 'John Doe', expiryDate: '09/27', balance: 12456.75, creditLimit: null, status: 'active', network: 'Mastercard' },
-  { id: 'CARD003', type: 'Credit', cardNumber: '****9012', cardHolder: 'John Doe', expiryDate: '06/28', balance: 890.20, creditLimit: 25000, status: 'active', network: 'Amex' },
+export const mockCards = [
+  { id: 'CARD001', type: 'Credit', cardNumber: '****5678', fullCardNumber: '4532015112830366', cvv: '123', cardHolder: 'John Doe', expiryDate: '12/26', balance: 2340.50, creditLimit: 15000, status: 'active', network: 'Visa' },
+  { id: 'CARD002', type: 'Debit', cardNumber: '****1234', fullCardNumber: '5425233430109903', cvv: '456', cardHolder: 'John Doe', expiryDate: '09/27', balance: 12456.75, creditLimit: null, status: 'active', network: 'Mastercard' },
+  { id: 'CARD003', type: 'Credit', cardNumber: '****9012', fullCardNumber: '371449635398431', cvv: '7890', cardHolder: 'John Doe', expiryDate: '06/28', balance: 890.20, creditLimit: 25000, status: 'active', network: 'Amex' },
 ]
 
 const mockLoans = [
