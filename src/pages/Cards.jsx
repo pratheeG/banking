@@ -159,13 +159,16 @@ export default function Cards() {
     )
   }
 
-  const gradients = [
+  const GRADIENTS = [
     'from-violet-600 to-purple-700',
     'from-blue-600 to-cyan-700',
     'from-emerald-600 to-teal-700',
   ]
 
-  const openModal = (card) => setSelectedCard(card)
+  /** Derives the gradient for a card by its position in the list. */
+  const gradientFor = (idx) => GRADIENTS[idx % GRADIENTS.length]
+
+  const openModal = (card, gradient) => setSelectedCard({ card, gradient })
   const closeModal = () => setSelectedCard(null)
 
   return (
@@ -183,11 +186,11 @@ export default function Cards() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
         {cards.map((card, idx) => {
-          const gradient = gradients[idx % gradients.length]
+          const gradient = gradientFor(idx)
 
           return (
             <div key={card.id} className="relative">
-              {/* Card graphic (list view — always masked) */}
+              {/* Card graphic — list view always shows masked number */}
               <CardGraphic card={card} gradient={gradient} isRevealed={false} />
 
               <div className="card mt-4">
@@ -230,7 +233,7 @@ export default function Cards() {
                 <div className="flex gap-2 mt-4">
                   <button
                     className="btn-ghost flex-1 flex items-center justify-center gap-2"
-                    onClick={() => openModal({ ...card, _gradient: gradient })}
+                    onClick={() => openModal(card, gradient)}
                     aria-label={`View details for ${card.network} card ending ${card.cardNumber.slice(-4)}`}
                   >
                     <Eye className="w-4 h-4" />
@@ -277,8 +280,8 @@ export default function Cards() {
       {/* Card details modal — rendered at root level to avoid z-index issues */}
       {selectedCard && (
         <CardDetailsModal
-          card={selectedCard}
-          gradient={selectedCard._gradient}
+          card={selectedCard.card}
+          gradient={selectedCard.gradient}
           onClose={closeModal}
         />
       )}
