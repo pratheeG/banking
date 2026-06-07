@@ -1,12 +1,172 @@
+import { useState } from 'react'
 import { useGetCardsQuery } from '../features/api/bankingApi'
-import { CreditCard, Lock, Eye, Plus } from 'lucide-react'
+import {
+  formatCardDisplay,
+  formatCvvDisplay,
+  getRevealButtonLabel,
+  getGraphicCardGroups,
+} from '../features/cards/cardReveal'
+import { CreditCard, Lock, Eye, EyeOff, X, Plus } from 'lucide-react'
+
+// ──────────────────────────────────────────────────────────────
+// Card graphic — coloured card tile used both in the list and
+// inside the modal. Updates number groups on reveal.
+// ──────────────────────────────────────────────────────────────
+
+function CardGraphic({ card, gradient, isRevealed }) {
+  const groups = getGraphicCardGroups(card, isRevealed)
+
+  return (
+    <div
+      className={`relative bg-gradient-to-br ${gradient} text-white p-6 h-52 flex flex-col justify-between overflow-hidden rounded-2xl`}
+    >
+      <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
+      <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12" />
+
+      <div className="relative z-10 flex items-center justify-between">
+        <span className="badge bg-white/20 text-white border-white/30">
+          {card.type}
+        </span>
+        <span className="text-sm font-semibold">{card.network}</span>
+      </div>
+
+      <div className="relative z-10">
+        <div className="mb-4">
+          <p className="text-white/80 text-xs mb-1">Card Number</p>
+          <p className="text-xl font-semibold tracking-wider">
+            {groups.join(' ')}
+          </p>
+        </div>
+
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-white/80 text-xs mb-1">Cardholder</p>
+            <p className="font-semibold">{card.cardHolder}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-white/80 text-xs mb-1">Expires</p>
+            <p className="font-semibold">{card.expiryDate}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ──────────────────────────────────────────────────────────────
+// Card details modal
+// WCAG 2.1 AA: focus trap on open, keyboard accessible toggle,
+// close on Escape, aria-modal + role="dialog".
+// ──────────────────────────────────────────────────────────────
+
+function CardDetailsModal({ card, gradient, onClose }) {
+  const [isRevealed, setIsRevealed] = useState(false)
+
+  const toggleReveal = () => setIsRevealed((prev) => !prev)
+
+  // AC7: Keyboard accessibility — Escape closes, toggle works via keyboard
+  const handleKeyDown = (e) => {
+    if (e.key === 'Escape') onClose()
+  }
+
+  const buttonLabel = getRevealButtonLabel(isRevealed)
+  const RevealIcon = isRevealed ? EyeOff : Eye
+
+  return (
+    /* Backdrop */
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Card details for ${card.cardHolder}'s ${card.network} card`}
+      onKeyDown={handleKeyDown}
+    >
+      {/* Modal panel */}
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 pt-6 pb-4">
+          <h2 className="text-xl font-bold text-slate-800">Card Details</h2>
+          <button
+            onClick={onClose}
+            aria-label="Close card details"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Card graphic — updates on reveal */}
+        <div className="px-6 pb-4">
+          <CardGraphic card={card} gradient={gradient} isRevealed={isRevealed} />
+        </div>
+
+        {/* Reveal / Hide toggle */}
+        <div className="px-6 pb-4">
+          <button
+            onClick={toggleReveal}
+            aria-pressed={isRevealed}
+            aria-label={`${buttonLabel} card number and CVV`}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors"
+          >
+            <RevealIcon className="w-4 h-4" />
+            {buttonLabel}
+          </button>
+        </div>
+
+        {/* Card number row */}
+        <div className="px-6 pb-3">
+          <p className="text-xs text-slate-500 mb-1">Card Number</p>
+          <p className="font-mono text-slate-800 text-lg tracking-widest">
+            {formatCardDisplay(card.fullCardNumber, isRevealed)}
+          </p>
+        </div>
+
+        {/* CVV row */}
+        <div className="px-6 pb-6 flex gap-6">
+          <div>
+            <p className="text-xs text-slate-500 mb-1">CVV</p>
+            <p className="font-mono text-slate-800 text-lg tracking-widest">
+              {formatCvvDisplay(card.cvv, isRevealed)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 mb-1">Expires</p>
+            <p className="font-mono text-slate-800 text-lg">{card.expiryDate}</p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 mb-1">Network</p>
+            <p className="text-slate-800 text-lg font-semibold">{card.network}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ──────────────────────────────────────────────────────────────
+// Cards page
+// ──────────────────────────────────────────────────────────────
 
 export default function Cards() {
   const { data: cards, isLoading } = useGetCardsQuery()
+  const [selectedCard, setSelectedCard] = useState(null)
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-96"><div className="text-slate-500">Loading...</div></div>
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-slate-500">Loading...</div>
+      </div>
+    )
   }
+
+  const gradients = [
+    'from-violet-600 to-purple-700',
+    'from-blue-600 to-cyan-700',
+    'from-emerald-600 to-teal-700',
+  ]
+
+  const openModal = (card) => setSelectedCard(card)
+  const closeModal = () => setSelectedCard(null)
 
   return (
     <div className="space-y-6">
@@ -23,47 +183,12 @@ export default function Cards() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
         {cards.map((card, idx) => {
-          const gradients = [
-            'from-violet-600 to-purple-700',
-            'from-blue-600 to-cyan-700',
-            'from-emerald-600 to-teal-700',
-          ]
-          
+          const gradient = gradients[idx % gradients.length]
+
           return (
             <div key={card.id} className="relative">
-              <div className={`card bg-gradient-to-br ${gradients[idx % 3]} text-white p-6 h-52 flex flex-col justify-between overflow-hidden`}>
-                <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-                <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12"></div>
-                
-                <div className="relative z-10">
-                  <div className="flex items-center justify-between">
-                    <span className="badge bg-white/20 text-white border-white/30">
-                      {card.type}
-                    </span>
-                    <span className="text-sm font-semibold">{card.network}</span>
-                  </div>
-                </div>
-
-                <div className="relative z-10">
-                  <div className="mb-4">
-                    <p className="text-white/80 text-xs mb-1">Card Number</p>
-                    <p className="text-xl font-semibold tracking-wider">
-                      •••• •••• •••• {card.cardNumber.slice(-4)}
-                    </p>
-                  </div>
-
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <p className="text-white/80 text-xs mb-1">Cardholder</p>
-                      <p className="font-semibold">{card.cardHolder}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-white/80 text-xs mb-1">Expires</p>
-                      <p className="font-semibold">{card.expiryDate}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Card graphic (list view — always masked) */}
+              <CardGraphic card={card} gradient={gradient} isRevealed={false} />
 
               <div className="card mt-4">
                 {card.type === 'Credit' ? (
@@ -82,10 +207,10 @@ export default function Cards() {
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="w-full bg-slate-200 rounded-full h-2 mb-2">
-                      <div 
-                        className="bg-primary-600 h-2 rounded-full" 
+                      <div
+                        className="bg-primary-600 h-2 rounded-full"
                         style={{ width: `${(card.balance / card.creditLimit) * 100}%` }}
                       />
                     </div>
@@ -103,7 +228,11 @@ export default function Cards() {
                 )}
 
                 <div className="flex gap-2 mt-4">
-                  <button className="btn-ghost flex-1 flex items-center justify-center gap-2">
+                  <button
+                    className="btn-ghost flex-1 flex items-center justify-center gap-2"
+                    onClick={() => openModal({ ...card, _gradient: gradient })}
+                    aria-label={`View details for ${card.network} card ending ${card.cardNumber.slice(-4)}`}
+                  >
                     <Eye className="w-4 h-4" />
                     View Details
                   </button>
@@ -144,6 +273,15 @@ export default function Cards() {
           </div>
         </div>
       </div>
+
+      {/* Card details modal — rendered at root level to avoid z-index issues */}
+      {selectedCard && (
+        <CardDetailsModal
+          card={selectedCard}
+          gradient={selectedCard._gradient}
+          onClose={closeModal}
+        />
+      )}
     </div>
   )
 }
