@@ -108,3 +108,42 @@ export function getCardNumberGroups(fullCardNumber, network) {
   }
   return groups
 }
+
+/**
+ * Returns the label for the reveal/hide toggle button.
+ * AC6: "The reveal button changes to a hide button after revealing."
+ *
+ * @param {boolean} isRevealed
+ * @returns {'Reveal'|'Hide'}
+ */
+export function getRevealButtonLabel(isRevealed) {
+  return isRevealed ? 'Hide' : 'Reveal'
+}
+
+/**
+ * Returns card number groups for the coloured card graphic, masked or revealed.
+ *
+ * When masked, every group except the last is replaced with asterisks of the
+ * same length so the graphic preserves the correct visual spacing. The last
+ * group always shows the last 4 digits of the PAN.
+ *
+ * AC5: "The coloured card graphic also updates to display the full number on reveal."
+ *
+ * @param {{ fullCardNumber: string, cardNumber: string, network: string }} card
+ * @param {boolean} isRevealed
+ * @returns {string[]}
+ */
+export function getGraphicCardGroups(card, isRevealed) {
+  if (isRevealed) {
+    return getCardNumberGroups(card.fullCardNumber, card.network)
+  }
+
+  // Build masked groups: mirror the group sizes but show asterisks,
+  // except the final group which shows the last-4 from cardNumber.
+  const sizes = isAmex(card.network) ? GROUP_SIZES.AMEX : GROUP_SIZES.DEFAULT
+  const last4 = String(card.cardNumber).slice(-4)
+  const groups = sizes.map((size, idx) =>
+    idx === sizes.length - 1 ? last4 : '*'.repeat(size)
+  )
+  return groups
+}
