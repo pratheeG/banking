@@ -264,3 +264,210 @@ describe('getGraphicCardGroups', () => {
     })
   })
 })
+
+// ──────────────────────────────────────────────────────────────
+// KAN-31: Hide toggle — masking state after hide action
+// AC: "When the user clicks Hide, card number returns to masked
+//      display, card graphic returns to masked, CVV returns to
+//      bullet characters, button label returns to Reveal."
+// ──────────────────────────────────────────────────────────────
+
+describe('KAN-31 AC1: hide action — state returns to masked', () => {
+  const visaCard = {
+    fullCardNumber: '4532015112830366',
+    cardNumber: '****0366',
+    cvv: '123',
+    network: 'Visa',
+  }
+
+  it('card number display returns to masked after hide (isRevealed flips false)', () => {
+    // Simulate: was revealed, now toggled back to hidden
+    const afterHide = false
+    expect(formatCardDisplay(visaCard.fullCardNumber, afterHide)).toBe('****0366')
+  })
+
+  it('CVV display returns to asterisks after hide', () => {
+    const afterHide = false
+    expect(formatCvvDisplay(visaCard.cvv, afterHide)).toBe('***')
+  })
+
+  it('card graphic returns to masked groups after hide', () => {
+    const afterHide = false
+    const groups = getGraphicCardGroups(visaCard, afterHide)
+    expect(groups).toEqual(['****', '****', '****', '0366'])
+  })
+
+  it('button label returns to "Reveal" after hide', () => {
+    const afterHide = false
+    expect(getRevealButtonLabel(afterHide)).toBe('Reveal')
+  })
+
+  describe('Amex 15-digit variant', () => {
+    const amexCard = {
+      fullCardNumber: '371449635398431',
+      cardNumber: '****8431',
+      cvv: '7890',
+      network: 'Amex',
+    }
+
+    it('Amex card number returns to masked after hide', () => {
+      expect(formatCardDisplay(amexCard.fullCardNumber, false)).toBe('****8431')
+    })
+
+    it('Amex 4-digit CVV returns to four asterisks after hide', () => {
+      expect(formatCvvDisplay(amexCard.cvv, false)).toBe('****')
+    })
+
+    it('Amex card graphic returns to masked groups (4-6-5) after hide', () => {
+      const groups = getGraphicCardGroups(amexCard, false)
+      expect(groups).toEqual(['****', '******', '8431'])
+    })
+  })
+})
+
+// ──────────────────────────────────────────────────────────────
+// KAN-31 AC2–AC4: modal close resets reveal — state isolation
+// The component holds isRevealed in local useState(false).
+// We test the pure utility behaviour: after reset (isRevealed=false),
+// ALL display functions return masked output — which is what the
+// component will render on next open.
+// ──────────────────────────────────────────────────────────────
+
+describe('KAN-31 AC2-AC4: post-close state reset — masked output on fresh open', () => {
+  const card = {
+    fullCardNumber: '5425233430109903',
+    cardNumber: '****9903',
+    cvv: '456',
+    network: 'Mastercard',
+  }
+
+  it('card number shows masked when isRevealed resets to false on modal reopen', () => {
+    const isRevealed = false // simulates fresh useState(false) on mount
+    expect(formatCardDisplay(card.fullCardNumber, isRevealed)).toBe('****9903')
+  })
+
+  it('CVV shows asterisks when isRevealed resets to false on modal reopen', () => {
+    const isRevealed = false
+    expect(formatCvvDisplay(card.cvv, isRevealed)).toBe('***')
+  })
+
+  it('card graphic shows masked groups when modal reopens in fresh state', () => {
+    const isRevealed = false
+    const groups = getGraphicCardGroups(card, isRevealed)
+    expect(groups).toEqual(['****', '****', '****', '9903'])
+  })
+
+  it('button label reads "Reveal" on modal reopen (reset state)', () => {
+    const isRevealed = false
+    expect(getRevealButtonLabel(isRevealed)).toBe('Reveal')
+  })
+})
+
+// ──────────────────────────────────────────────────────────────
+// KAN-31 AC5: regression guard — list view always shows masked
+// The card list passes isRevealed=false to CardGraphic.
+// This test documents the contract: passing false always masks.
+// ──────────────────────────────────────────────────────────────
+
+describe('KAN-31 AC5: list view regression guard — always masked', () => {
+  it('Visa list card graphic never shows full number (isRevealed=false)', () => {
+    const visa = { fullCardNumber: '4532015112830366', cardNumber: '****0366', network: 'Visa' }
+    const groups = getGraphicCardGroups(visa, false)
+    // No group should contain the full card number digits in sequence
+    groups.forEach((group, idx) => {
+      if (idx < groups.length - 1) {
+        expect(group).toMatch(/^\*+$/)
+      }
+    })
+    expect(groups[groups.length - 1]).toBe('0366')
+  })
+
+  it('Mastercard list card graphic never shows full number', () => {
+    const mc = { fullCardNumber: '5425233430109903', cardNumber: '****9903', network: 'Mastercard' }
+    const groups = getGraphicCardGroups(mc, false)
+    groups.slice(0, -1).forEach((group) => expect(group).toMatch(/^\*+$/))
+    expect(groups[groups.length - 1]).toBe('9903')
+  })
+
+  it('Amex list card graphic never shows full number', () => {
+    const amex = { fullCardNumber: '371449635398431', cardNumber: '****8431', network: 'Amex' }
+    const groups = getGraphicCardGroups(amex, false)
+    groups.slice(0, -1).forEach((group) => expect(group).toMatch(/^\*+$/))
+    expect(groups[groups.length - 1]).toBe('8431')
+  })
+
+  it('formatCardDisplay with false never returns the full PAN', () => {
+    const fullPan = '4532015112830366'
+    expect(formatCardDisplay(fullPan, false)).not.toBe(fullPan)
+    expect(formatCardDisplay(fullPan, false)).toMatch(/^\*{4}\d{4}$/)
+  })
+})
+
+// ──────────────────────────────────────────────────────────────
+// KAN-31: isBackdropClick — pure helper for backdrop close logic
+// AC2/AC3: Modal closes when the user clicks outside the panel
+// (on the backdrop overlay). We need a pure function that decides
+// whether a click on the container element is a backdrop click
+// (target === currentTarget) vs a click inside the panel
+// (target !== currentTarget, event bubbled up).
+// ──────────────────────────────────────────────────────────────
+
+import { isBackdropClick } from './cardReveal'
+
+describe('KAN-31: isBackdropClick — backdrop vs panel click detection', () => {
+  it('returns true when click target equals currentTarget (backdrop click)', () => {
+    const target = {}
+    expect(isBackdropClick({ target, currentTarget: target })).toBe(true)
+  })
+
+  it('returns false when click target is a child element (panel click)', () => {
+    const target = {}
+    const currentTarget = {}
+    expect(isBackdropClick({ target, currentTarget })).toBe(false)
+  })
+
+  it('returns false for a null event', () => {
+    expect(isBackdropClick(null)).toBe(false)
+  })
+
+  it('returns false for an event with null target', () => {
+    expect(isBackdropClick({ target: null, currentTarget: {} })).toBe(false)
+  })
+})
+
+// ──────────────────────────────────────────────────────────────
+// KAN-31 AC6: card switch resets reveal state
+// Switching cards in the UI unmounts the modal — on remount,
+// useState(false) initialises fresh. We test the contract:
+// a new card with isRevealed=false always shows masked display.
+// ──────────────────────────────────────────────────────────────
+
+describe('KAN-31 AC6: card switch — new card opens in masked state', () => {
+  const cards = [
+    { fullCardNumber: '4532015112830366', cardNumber: '****0366', cvv: '123', network: 'Visa' },
+    { fullCardNumber: '5425233430109903', cardNumber: '****9903', cvv: '456', network: 'Mastercard' },
+    { fullCardNumber: '371449635398431',  cardNumber: '****8431', cvv: '7890', network: 'Amex' },
+  ]
+
+  cards.forEach(({ fullCardNumber, cardNumber, cvv, network }) => {
+    describe(`${network} card`, () => {
+      const last4 = cardNumber.slice(-4)
+
+      it('opens in masked state (full number hidden)', () => {
+        const isRevealed = false // fresh mount state
+        expect(formatCardDisplay(fullCardNumber, isRevealed)).toBe(`****${last4}`)
+      })
+
+      it('CVV hidden on fresh card open', () => {
+        expect(formatCvvDisplay(cvv, false)).toMatch(/^\*+$/)
+      })
+
+      it('card graphic groups are all masked except last-4', () => {
+        const card = { fullCardNumber, cardNumber, network }
+        const groups = getGraphicCardGroups(card, false)
+        groups.slice(0, -1).forEach((g) => expect(g).toMatch(/^\*+$/))
+        expect(groups[groups.length - 1]).toBe(last4)
+      })
+    })
+  })
+})
