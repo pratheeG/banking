@@ -1,5 +1,5 @@
 /**
- * cardReveal.js — KAN-30
+ * cardReveal.js — KAN-30 / KAN-31
  * Pure utility functions for the card number / CVV reveal feature.
  * No side effects, no imports — safe to unit-test in full isolation.
  */
@@ -121,23 +121,6 @@ export function getRevealButtonLabel(isRevealed) {
 }
 
 /**
- * Determines whether a click event originated on the backdrop overlay itself,
- * as opposed to a click that bubbled up from a child element inside the panel.
- *
- * Uses the target === currentTarget identity check: if the element that was
- * directly clicked is the same as the element the listener is attached to,
- * the user clicked the backdrop, not the card panel.
- *
- * @param {Event|null|undefined} event  The click event from the backdrop div
- * @returns {boolean}
- */
-export function isBackdropClick(event) {
-  if (event == null) return false
-  if (event.target == null) return false
-  return event.target === event.currentTarget
-}
-
-/**
  * Returns card number groups for the coloured card graphic, masked or revealed.
  *
  * When masked, every group except the last is replaced with asterisks of the
@@ -163,4 +146,25 @@ export function getGraphicCardGroups(card, isRevealed) {
     idx === sizes.length - 1 ? last4 : '*'.repeat(size)
   )
   return groups
+}
+
+// ──────────────────────────────────────────────────────────────
+// KAN-31: UI event helpers
+// ──────────────────────────────────────────────────────────────
+
+/**
+ * Determines whether a click event originated on the backdrop overlay itself,
+ * as opposed to a click that bubbled up from a child element inside the panel.
+ *
+ * Uses the target === currentTarget identity check: if the element that was
+ * directly clicked is the same as the element the listener is attached to,
+ * the user clicked the backdrop, not the card panel.
+ *
+ * AC2/AC3: Closing the modal via backdrop click must reset reveal state.
+ *
+ * @param {Event|null|undefined} event  The click event from the backdrop div
+ * @returns {boolean}
+ */
+export function isBackdropClick(event) {
+  return event != null && event.target != null && event.target === event.currentTarget
 }
