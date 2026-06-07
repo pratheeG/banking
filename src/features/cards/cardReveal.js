@@ -1,8 +1,31 @@
 /**
  * cardReveal.js — KAN-30
  * Pure utility functions for the card number / CVV reveal feature.
- * No side effects, no imports — easy to unit-test in isolation.
+ * No side effects, no imports — safe to unit-test in full isolation.
  */
+
+// ──────────────────────────────────────────────────────────────
+// Constants
+// ──────────────────────────────────────────────────────────────
+
+/** PAN grouping sizes per network type used by the card graphic. */
+const GROUP_SIZES = {
+  AMEX: [4, 6, 5],     // 4-6-5  (15 digits)
+  DEFAULT: [4, 4, 4, 4], // 4-4-4-4 (16 digits, Visa / Mastercard)
+}
+
+// ──────────────────────────────────────────────────────────────
+// Helpers
+// ──────────────────────────────────────────────────────────────
+
+/** Strip all non-digit characters from a string. */
+function digitsOnly(value) {
+  return String(value ?? '').replace(/\D/g, '')
+}
+
+// ──────────────────────────────────────────────────────────────
+// Public API
+// ──────────────────────────────────────────────────────────────
 
 /**
  * Returns true when the given network string is Amex (case-insensitive).
@@ -28,65 +51,60 @@ export function maskCardNumber(fullCardNumber) {
 }
 
 /**
- * Returns the masked or full card number depending on reveal state.
+ * Returns the masked or full card number depending on the reveal state.
  *
- * @param {string} fullCardNumber  The complete PAN (16 digits Visa/MC, 15 Amex)
- * @param {boolean} isRevealed     Whether the reveal toggle is active
+ * @param {string}  fullCardNumber  Complete PAN (16 digits Visa/MC, 15 Amex)
+ * @param {boolean} isRevealed      Whether the reveal toggle is active
  * @returns {string}
  */
 export function formatCardDisplay(fullCardNumber, isRevealed) {
-  if (isRevealed) return fullCardNumber
-  return maskCardNumber(fullCardNumber)
+  return isRevealed ? fullCardNumber : maskCardNumber(fullCardNumber)
 }
 
 /**
- * Returns the CVV as plain text when revealed, or a string of asterisks
- * matching the CVV length when hidden.
+ * Returns the CVV as plain text when revealed, or asterisks matching its
+ * length when hidden.
  *
- * @param {string} cvv        The security code (3 or 4 digits)
+ * @param {string}  cvv         Security code (3 digits Visa/MC, 4 for Amex)
  * @param {boolean} isRevealed
  * @returns {string}
  */
 export function formatCvvDisplay(cvv, isRevealed) {
   if (cvv == null || cvv === '') return ''
-  if (isRevealed) return String(cvv)
-  return '*'.repeat(String(cvv).length)
+  const code = String(cvv)
+  return isRevealed ? code : '*'.repeat(code.length)
 }
 
 /**
  * Splits a full card number into display groups for the card graphic.
  *
- * Visa / Mastercard (16 digits): 4-4-4-4
- * Amex (15 digits):              4-6-5
+ * | Network            | Digits | Groups  |
+ * |--------------------|--------|---------|
+ * | Visa / Mastercard  | 16     | 4-4-4-4 |
+ * | Amex               | 15     | 4-6-5   |
  *
- * If the input contains non-digit characters (e.g. already-masked strings)
- * the function returns the input wrapped in a single-element array rather
- * than throwing.
+ * Non-digit or unexpected-length inputs are returned as a single-element
+ * array (no throw) so the graphic degrades gracefully.
  *
- * @param {string} fullCardNumber  The PAN to split
+ * @param {string} fullCardNumber  PAN to split
  * @param {string} network         Card network ('Visa', 'Mastercard', 'Amex', …)
  * @returns {string[]}
  */
 export function getCardNumberGroups(fullCardNumber, network) {
-  const digits = String(fullCardNumber).replace(/\D/g, '')
+  const digits = digitsOnly(fullCardNumber)
+  const sizes = isAmex(network) && digits.length === 15
+    ? GROUP_SIZES.AMEX
+    : digits.length === 16
+      ? GROUP_SIZES.DEFAULT
+      : null
 
-  if (isAmex(network) && digits.length === 15) {
-    return [
-      digits.slice(0, 4),
-      digits.slice(4, 10),
-      digits.slice(10, 15),
-    ]
+  if (!sizes) return [fullCardNumber]
+
+  const groups = []
+  let cursor = 0
+  for (const size of sizes) {
+    groups.push(digits.slice(cursor, cursor + size))
+    cursor += size
   }
-
-  if (digits.length === 16) {
-    return [
-      digits.slice(0, 4),
-      digits.slice(4, 8),
-      digits.slice(8, 12),
-      digits.slice(12, 16),
-    ]
-  }
-
-  // Fallback: non-digit or unexpected length — return as-is, no crash
-  return [fullCardNumber]
+  return groups
 }
