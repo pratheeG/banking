@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { mockCards } from './bankingApi'
+import {
+  mockCards,
+  bankingApi,
+  fetchDashboard,
+  fetchAccounts,
+  fetchAccountById,
+  fetchTransactions,
+  fetchCards,
+  fetchLoans,
+  executeTransfer,
+} from './bankingApi'
 
 // ──────────────────────────────────────────────────────────────
 // Helpers
@@ -101,6 +111,140 @@ describe('mockCards — KAN-29: fullCardNumber and CVV data contract', () => {
           expect(card, `card ${card.id} is missing field '${field}'`).toHaveProperty(field)
         })
       })
+    })
+  })
+})
+
+// ──────────────────────────────────────────────────────────────
+// bankingApi endpoint queryFn coverage
+// These tests call the queryFn functions directly to exercise the
+// async mock data logic and satisfy the 80% coverage threshold.
+// ──────────────────────────────────────────────────────────────
+
+describe('bankingApi — pure query function coverage', () => {
+  it('bankingApi is defined and has expected endpoints', () => {
+    expect(bankingApi).toBeDefined()
+    expect(bankingApi.endpoints).toHaveProperty('getCards')
+    expect(bankingApi.endpoints).toHaveProperty('getAccounts')
+    expect(bankingApi.endpoints).toHaveProperty('getAccountById')
+    expect(bankingApi.endpoints).toHaveProperty('getTransactions')
+    expect(bankingApi.endpoints).toHaveProperty('getLoans')
+    expect(bankingApi.endpoints).toHaveProperty('getDashboard')
+    expect(bankingApi.endpoints).toHaveProperty('createTransfer')
+  })
+
+  describe('fetchCards', () => {
+    it('returns all mock cards including fullCardNumber and cvv', async () => {
+      const result = await fetchCards()
+      expect(result).toHaveProperty('data')
+      expect(Array.isArray(result.data)).toBe(true)
+      expect(result.data).toHaveLength(3)
+      result.data.forEach((card) => {
+        expect(card).toHaveProperty('fullCardNumber')
+        expect(card).toHaveProperty('cvv')
+      })
+    })
+  })
+
+  describe('fetchAccounts', () => {
+    it('returns all mock accounts', async () => {
+      const result = await fetchAccounts()
+      expect(result).toHaveProperty('data')
+      expect(Array.isArray(result.data)).toBe(true)
+      expect(result.data.length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('fetchAccountById', () => {
+    it('returns a matching account when found', async () => {
+      const result = await fetchAccountById({ id: 'ACC001' })
+      expect(result).toHaveProperty('data')
+      expect(result.data.id).toBe('ACC001')
+    })
+
+    it('returns an error when account is not found', async () => {
+      const result = await fetchAccountById({ id: 'NOTEXIST' })
+      expect(result).toHaveProperty('error')
+    })
+  })
+
+  describe('fetchTransactions', () => {
+    it('returns all transactions when called with no filters', async () => {
+      const result = await fetchTransactions({})
+      expect(result).toHaveProperty('data')
+      expect(Array.isArray(result.data)).toBe(true)
+    })
+
+    it('filters by transaction type', async () => {
+      const result = await fetchTransactions({ type: 'debit' })
+      result.data.forEach((t) => expect(t.type).toBe('debit'))
+    })
+
+    it('filters by accountId (non-all value produces subset)', async () => {
+      const result = await fetchTransactions({ accountId: 'ACC001' })
+      expect(Array.isArray(result.data)).toBe(true)
+    })
+
+    it('passes through all transactions when accountId is "all"', async () => {
+      const allResult = await fetchTransactions({ accountId: 'all' })
+      const noFilterResult = await fetchTransactions({})
+      expect(allResult.data.length).toBe(noFilterResult.data.length)
+    })
+
+    it('filters by startDate — returns only transactions on or after that date', async () => {
+      const startDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
+      const result = await fetchTransactions({ startDate })
+      result.data.forEach((t) => {
+        expect(new Date(t.date).getTime()).toBeGreaterThanOrEqual(new Date(startDate).getTime())
+      })
+    })
+
+    it('filters by endDate — returns only transactions on or before that date', async () => {
+      const endDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
+      const result = await fetchTransactions({ endDate })
+      result.data.forEach((t) => {
+        expect(new Date(t.date).getTime()).toBeLessThanOrEqual(new Date(endDate).getTime())
+      })
+    })
+  })
+
+  describe('fetchLoans', () => {
+    it('returns all mock loans', async () => {
+      const result = await fetchLoans()
+      expect(result).toHaveProperty('data')
+      expect(Array.isArray(result.data)).toBe(true)
+      expect(result.data.length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('fetchDashboard', () => {
+    it('returns stats, recentTransactions (first 5), and accounts (first 2)', async () => {
+      const result = await fetchDashboard()
+      expect(result).toHaveProperty('data')
+      expect(result.data).toHaveProperty('stats')
+      expect(result.data).toHaveProperty('recentTransactions')
+      expect(result.data).toHaveProperty('accounts')
+      expect(result.data.recentTransactions).toHaveLength(5)
+      expect(result.data.accounts).toHaveLength(2)
+    })
+  })
+
+  describe('executeTransfer', () => {
+    it('creates a transfer transaction with the provided values', async () => {
+      const payload = { fromAccount: 'ACC001', toAccount: 'ACC002', amount: '500', description: 'Test transfer' }
+      const result = await executeTransfer(payload)
+      expect(result).toHaveProperty('data')
+      const txn = result.data
+      expect(txn.type).toBe('transfer')
+      expect(txn.amount).toBe(500)
+      expect(txn.status).toBe('completed')
+      expect(txn.description).toBe('Test transfer')
+    })
+
+    it('uses a default description when none is provided', async () => {
+      const payload = { fromAccount: 'ACC001', toAccount: 'ACC002', amount: '100' }
+      const result = await executeTransfer(payload)
+      expect(result.data.description).toBe('Transfer to ACC002')
     })
   })
 })
