@@ -121,6 +121,23 @@ export function getRevealButtonLabel(isRevealed) {
 }
 
 /**
+ * Determines whether a click event originated on the backdrop overlay itself,
+ * as opposed to a click that bubbled up from a child element inside the panel.
+ *
+ * Uses the target === currentTarget identity check: if the element that was
+ * directly clicked is the same as the element the listener is attached to,
+ * the user clicked the backdrop, not the card panel.
+ *
+ * @param {Event|null|undefined} event  The click event from the backdrop div
+ * @returns {boolean}
+ */
+export function isBackdropClick(event) {
+  if (event == null) return false
+  if (event.target == null) return false
+  return event.target === event.currentTarget
+}
+
+/**
  * Returns card number groups for the coloured card graphic, masked or revealed.
  *
  * When masked, every group except the last is replaced with asterisks of the

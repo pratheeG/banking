@@ -5,6 +5,7 @@ import {
   formatCvvDisplay,
   getRevealButtonLabel,
   getGraphicCardGroups,
+  isBackdropClick,
 } from '../features/cards/cardReveal'
 import { CreditCard, Lock, Eye, EyeOff, X, Plus } from 'lucide-react'
 
@@ -72,6 +73,12 @@ function CardDetailsModal({ card, gradient, onClose }) {
   const buttonLabel = getRevealButtonLabel(isRevealed)
   const RevealIcon = isRevealed ? EyeOff : Eye
 
+  // AC2/AC3: Close on backdrop click — only when user clicks the overlay itself,
+  // not when a click inside the panel bubbles up.
+  const handleBackdropClick = (e) => {
+    if (isBackdropClick(e)) onClose()
+  }
+
   return (
     /* Backdrop */
     <div
@@ -80,6 +87,7 @@ function CardDetailsModal({ card, gradient, onClose }) {
       aria-modal="true"
       aria-label={`Card details for ${card.cardHolder}'s ${card.network} card`}
       onKeyDown={handleKeyDown}
+      onClick={handleBackdropClick}
     >
       {/* Modal panel */}
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
