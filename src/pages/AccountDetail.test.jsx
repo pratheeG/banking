@@ -168,3 +168,27 @@ describe('KAN-42 — Route registration: /accounts/:id is a registered route', (
     })
   })
 })
+
+// ──────────────────────────────────────────────────────────────
+// Back navigation — back buttons in AccountDetail
+// ──────────────────────────────────────────────────────────────
+
+describe('KAN-42 — Back navigation in AccountDetail', () => {
+  it('back arrow button on a valid account navigates back to /accounts', async () => {
+    renderWithRouter('/accounts/ACC001')
+    // Wait for account to load
+    await screen.findAllByText('****4521')
+    const backButton = screen.getByRole('button', { name: /back to accounts list/i })
+    fireEvent.click(backButton)
+    // After navigating back, Accounts page should be visible
+    await screen.findByText(/manage your bank accounts/i)
+  })
+
+  it('"Back to Accounts" button on unknown-id error state navigates to /accounts', async () => {
+    renderWithRouter('/accounts/NO-SUCH-ACCOUNT')
+    await screen.findByText(/account not found/i)
+    const backButton = screen.getByRole('button', { name: /back to accounts/i })
+    fireEvent.click(backButton)
+    await screen.findByText(/manage your bank accounts/i)
+  })
+})
