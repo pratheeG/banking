@@ -7,14 +7,22 @@
  *   AC3: Navigating to /accounts/<unknown-id> shows 'Account not found' — no crash, no empty render
  */
 
-import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { bankingApi, mockAccounts } from '../features/api/bankingApi'
 import Accounts from './Accounts'
 import AccountDetail from './AccountDetail'
+
+// ──────────────────────────────────────────────────────────────
+// Cleanup between tests to avoid RTK Query cache bleeding
+// ──────────────────────────────────────────────────────────────
+
+afterEach(() => {
+  cleanup()
+})
 
 // ──────────────────────────────────────────────────────────────
 // Test utilities
@@ -86,26 +94,28 @@ describe('KAN-42 — AC1: View Details button navigates to /accounts/:id', () =>
 describe('KAN-42 — AC2: Direct URL /accounts/:id renders detail page', () => {
   it('renders the account detail page for /accounts/ACC001', async () => {
     renderWithRouter('/accounts/ACC001')
-    // The page must load without crashing and show content related to the account
+    // Should not show error state
     await waitFor(() => {
       expect(screen.queryByText(/account not found/i)).not.toBeInTheDocument()
     })
-    // Should show some identifier for the account (type or account number)
+    // Account number appears in the detail heading area
     const savingsAccount = mockAccounts.find(a => a.id === 'ACC001')
-    expect(savingsAccount).toBeDefined()
-    await screen.findByText(new RegExp(savingsAccount.type, 'i'))
+    const matches = await screen.findAllByText(savingsAccount.accountNumber)
+    expect(matches.length).toBeGreaterThan(0)
   })
 
   it('renders the account detail page for /accounts/ACC002', async () => {
     renderWithRouter('/accounts/ACC002')
     const checkingAccount = mockAccounts.find(a => a.id === 'ACC002')
-    await screen.findByText(new RegExp(checkingAccount.type, 'i'))
+    const matches = await screen.findAllByText(checkingAccount.accountNumber)
+    expect(matches.length).toBeGreaterThan(0)
   })
 
   it('renders the account detail page for /accounts/ACC003', async () => {
     renderWithRouter('/accounts/ACC003')
     const investmentAccount = mockAccounts.find(a => a.id === 'ACC003')
-    await screen.findByText(new RegExp(investmentAccount.type, 'i'))
+    const matches = await screen.findAllByText(investmentAccount.accountNumber)
+    expect(matches.length).toBeGreaterThan(0)
   })
 
   it('does not crash — renders a container element on direct navigation', async () => {

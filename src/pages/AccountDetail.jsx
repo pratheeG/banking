@@ -6,40 +6,63 @@
  * Content (transactions, chart, quick actions) is added in later stories.
  */
 
-import { useParams } from 'react-router-dom'
-import { Wallet } from 'lucide-react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { Wallet, ArrowLeft } from 'lucide-react'
 import { useGetAccountByIdQuery } from '../features/api/bankingApi'
+
+// ── Sub-components ───────────────────────────────────────────────────────────
+
+function LoadingState() {
+  return (
+    <div className="flex items-center justify-center h-96" aria-busy="true">
+      <div className="text-slate-500">Loading account...</div>
+    </div>
+  )
+}
+
+function NotFoundState({ id }) {
+  const navigate = useNavigate()
+  return (
+    <div className="flex flex-col items-center justify-center h-96 gap-4">
+      <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center" aria-hidden="true">
+        <Wallet className="w-8 h-8 text-red-500" />
+      </div>
+      <h2 className="text-2xl font-bold text-slate-800">Account not found</h2>
+      <p className="text-slate-500">
+        No account exists with the ID <span className="font-mono font-semibold">{id}</span>.
+      </p>
+      <button
+        className="btn-secondary flex items-center gap-2"
+        onClick={() => navigate('/accounts')}
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Back to Accounts
+      </button>
+    </div>
+  )
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
 
 export default function AccountDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { data: account, isLoading, error } = useGetAccountByIdQuery({ id })
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="text-slate-500">Loading account...</div>
-      </div>
-    )
-  }
-
-  if (error || !account) {
-    return (
-      <div className="flex flex-col items-center justify-center h-96 gap-4">
-        <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
-          <Wallet className="w-8 h-8 text-red-500" />
-        </div>
-        <h2 className="text-2xl font-bold text-slate-800">Account not found</h2>
-        <p className="text-slate-500">
-          No account exists with the ID <span className="font-mono font-semibold">{id}</span>.
-        </p>
-      </div>
-    )
-  }
+  if (isLoading) return <LoadingState />
+  if (error || !account) return <NotFoundState id={id} />
 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <div className="w-14 h-14 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center">
+        <button
+          className="btn-ghost p-2"
+          onClick={() => navigate('/accounts')}
+          aria-label="Back to accounts list"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <div className="w-14 h-14 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center" aria-hidden="true">
           <Wallet className="w-7 h-7 text-white" />
         </div>
         <div>

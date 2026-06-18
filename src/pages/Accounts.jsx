@@ -78,6 +78,7 @@ export default function Accounts() {
               <button
                 className="btn-secondary flex-1 flex items-center justify-center gap-2"
                 onClick={() => navigate(`/accounts/${account.id}`)}
+                aria-label={`View details for ${account.type} account ${account.accountNumber}`}
               >
                 <Eye className="w-4 h-4" />
                 View Details
