@@ -1,7 +1,9 @@
+import { useNavigate } from 'react-router-dom'
 import { useGetAccountsQuery } from '../features/api/bankingApi'
 import { Wallet, TrendingUp, Eye, Download } from 'lucide-react'
 
 export default function Accounts() {
+  const navigate = useNavigate()
   const { data: accounts, isLoading } = useGetAccountsQuery()
 
   if (isLoading) {
@@ -73,7 +75,10 @@ export default function Accounts() {
             </div>
 
             <div className="flex gap-2">
-              <button className="btn-secondary flex-1 flex items-center justify-center gap-2">
+              <button
+                className="btn-secondary flex-1 flex items-center justify-center gap-2"
+                onClick={() => navigate(`/accounts/${account.id}`)}
+              >
                 <Eye className="w-4 h-4" />
                 View Details
               </button>
